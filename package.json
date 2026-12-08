@@ -1,0 +1,21 @@
+{
+  "name": "vuln-watch",
+  "version": "1.0.0",
+  "description": "Playwright crawler that watches framework security pages and emails new vulnerabilities via Gmail",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "scan": "node src/index.js",
+    "scan:dry": "node src/index.js --dry-run",
+    "test:email": "node src/index.js --test-email"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "fast-xml-parser": "^5.12.1",
+    "nodemailer": "^10.6.4",
+    "playwright": "^1.49.0"
+  }
+}
