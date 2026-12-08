@@ -1,0 +1,83 @@
+name: Daily vulnerability scan
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # every day 03:00 UTC (08:45 Nepal time)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (print only, no email, state not saved)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vuln-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm # caches ~/.npm
+
+      - run: npm ci
+
+      - name: Get Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('./node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      - name: Install Chromium (cache miss)
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install system deps only (cache hit)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      # "seen vulnerabilities" state: restore the newest one from any earlier run
+      - name: Restore seen-state cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .state
+          key: vuln-state-${{ github.run_id }}
+          restore-keys: |
+            vuln-state-
+
+      - name: Run scan
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_TO: ${{ secrets.GMAIL_TO }}
+          LOOKBACK_HOURS: "48"
+        run: npm run scan -- ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Save seen-state cache
+        if: ${{ always() && !inputs.dry_run }}
+        uses: actions/cache/save@v4
+        with:
+          path: .state
+          key: vuln-state-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: report.json
+          if-no-files-found: ignore
+          retention-days: 2
