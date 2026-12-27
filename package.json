@@ -16,6 +16,6 @@
     "dotenv": "^18.0.10",
     "fast-xml-parser": "^5.12.2",
     "nodemailer": "^11.1.0",
-    "playwright": "^1.49.0"
+    "playwright": "^1.66.1"
   }
 }
